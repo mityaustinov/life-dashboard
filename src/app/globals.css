@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #14171c);
+  --ink: light-dark(#1a1d21, #eceef1);
+  --accent: light-dark(#0b57d0, #a8c7fa);
+  --on-accent: light-dark(#ffffff, #062e6f);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+/* Mobile first: one column, capped on larger screens. */
+.shell {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  min-height: 100dvh;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+h1,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+button {
+  width: 100%;
+  min-height: 3rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
