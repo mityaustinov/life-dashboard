@@ -1,6 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { auth, signIn, signOut } from "@/auth";
+import { auth } from "@/auth";
+import {
+  DriveNotEnabledError,
+  FILE_NAME,
+  FOLDER_NAME,
+  findEventsFile,
+} from "@/lib/drive";
+import { DriveAccessError } from "@/lib/google";
+import { signInWithGoogle, signOutOfApp } from "./actions";
+import { CreateFileForm } from "./create-file-form";
 
 type Props = { searchParams: Promise<{ error?: string }> };
 
@@ -28,12 +37,7 @@ async function Account({ searchParams }: Props) {
         {error && (
           <p role="alert">Google sign-in didn&apos;t complete. Try again.</p>
         )}
-        <form
-          action={async () => {
-            "use server";
-            await signIn("google", { redirectTo: "/" });
-          }}
-        >
+        <form action={signInWithGoogle}>
           <button type="submit">Sign in with Google</button>
         </form>
       </>
@@ -43,15 +47,80 @@ async function Account({ searchParams }: Props) {
   return (
     <>
       <p>Signed in as {session.user.email}</p>
-      <p>Nothing to track yet.</p>
-      <form
-        action={async () => {
-          "use server";
-          await signOut({ redirectTo: "/" });
-        }}
-      >
-        <button type="submit">Sign out</button>
+      <Storage />
+      <form action={signOutOfApp}>
+        <button type="submit" className="secondary">
+          Sign out
+        </button>
       </form>
     </>
   );
+}
+
+type StorageState =
+  | { status: "ready"; link?: string }
+  | { status: "missing" | "no-access" | "not-enabled" | "failed" };
+
+async function getStorageState(): Promise<StorageState> {
+  try {
+    const file = await findEventsFile();
+    return file
+      ? { status: "ready", link: file.webViewLink }
+      : { status: "missing" };
+  } catch (error) {
+    if (error instanceof DriveAccessError) return { status: "no-access" };
+    if (error instanceof DriveNotEnabledError) return { status: "not-enabled" };
+    console.error("Could not read from Drive:", error);
+    return { status: "failed" };
+  }
+}
+
+async function Storage() {
+  const state = await getStorageState();
+
+  switch (state.status) {
+    case "ready":
+      return (
+        <p>
+          Your data is stored in your Google Drive:{" "}
+          <a href={state.link} target="_blank" rel="noreferrer">
+            {FILE_NAME}
+          </a>
+        </p>
+      );
+    case "missing":
+      return (
+        <>
+          <p>
+            Your data will be stored in {FILE_NAME}, in a folder called{" "}
+            {FOLDER_NAME} in your Google Drive. The app can&apos;t see your other
+            files.
+          </p>
+          <CreateFileForm />
+        </>
+      );
+    case "no-access":
+      return (
+        <>
+          <p role="alert">
+            The app needs permission to store its file in your Google Drive. On
+            Google&apos;s screen, tick the Drive box if you see one.
+          </p>
+          <form action={signInWithGoogle}>
+            <button type="submit">Allow Drive access</button>
+          </form>
+        </>
+      );
+    case "not-enabled":
+      return (
+        <p role="alert">
+          The Google Drive API is turned off for this app. Enable it in the
+          Google Cloud console, wait a few minutes and reload.
+        </p>
+      );
+    case "failed":
+      return (
+        <p role="alert">Google Drive didn&apos;t respond as expected. Reload the page.</p>
+      );
+  }
 }
