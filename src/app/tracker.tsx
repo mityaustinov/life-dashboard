@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { METRICS, type Entry, type MetricId } from "@/lib/metrics";
 import { recordCup } from "./actions";
+import { MetricButton, Status } from "@/components";
 
 /** The user's local time with its UTC offset, e.g. 2026-12-28T08:10:00+02:00 */
 function localTimestamp(date = new Date()) {
@@ -53,20 +54,14 @@ export function Tracker({ initialEntries }: { initialEntries: Entry[] }) {
     <section aria-label="Record">
       <div className="metrics">
         {METRICS.map(({ id, label }) => {
-          const count = entries.filter(
-            (e) => e.metric === id && today && e.timestamp.startsWith(today),
-          ).length;
-          return (
-            <button key={id} type="button" onClick={() => add(id, label)}>
-              {label}
-              <span>{today ? `${count} today` : "\u00a0"}</span>
-            </button>
-          );
+          const count = today ? entries.filter((e) => e.metric === id && e.timestamp.startsWith(today)).length : null;
+
+          return <MetricButton key={id} label={label} count={count} onClick={() => add(id, label)} />;
         })}
       </div>
-      <p className="status" role="status">
-        {saving > 0 ? "Saving…" : message}
-      </p>
+      <Status>
+        {saving > 0 ? "Saving..." : message}
+      </Status>
     </section>
   );
 }
