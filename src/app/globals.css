@@ -17,7 +17,6 @@ body {
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-/* Mobile first: one column, capped on larger screens. */
 .shell {
   display: grid;
   gap: 1rem;
@@ -55,6 +54,31 @@ button.secondary {
   background: transparent;
   color: var(--accent);
   border: 1px solid currentColor;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.metrics button {
+  display: grid;
+  align-content: center;
+  gap: 0.25rem;
+  min-height: 7rem;
+  font-size: 1.375rem;
+  touch-action: manipulation; /* no double-tap zoom */
+}
+
+.metrics span {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.status {
+  min-height: 1.5rem;
+  margin-top: 0.5rem;
 }
 
 form > p {

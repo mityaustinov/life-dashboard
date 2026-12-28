@@ -1,6 +1,6 @@
 # Life Dashboard
 
-Record daily routines and see trends. This is the boilerplate: Next.js (App Router, TypeScript) with Google sign-in through Auth.js, and a CSV file created in the user's own Google Drive. Recording events and charts are not built yet.
+Record daily routines and see trends. This is the boilerplate: Next.js (App Router, TypeScript) with Google sign-in through Auth.js, and a CSV file created in the user's own Google Drive. Coffee and Tea buttons add one row each per tap. Charts are not built yet.
 
 ## Run locally
 
@@ -24,11 +24,4 @@ Vercel preview deployments get changing URLs, so Google sign-in will only work o
 
 The app creates a `Life Dashboard` folder with `events.csv` in the signed-in user's Drive. You can rename or move either one. The `drive.file` scope means the app can't see other files. Data passes through the server running the app, and Google tokens are kept in an encrypted, httpOnly cookie.
 
-## Where things are
-
-- `src/auth.ts`: sign-in configuration
-- `src/lib/google.ts`: gets the signed-in user's Google access token
-- `src/lib/drive.ts`: finds and creates the folder and CSV
-- `src/app/actions.ts`: server actions
-- `src/app/api/auth/[...nextauth]/route.ts`: sign-in endpoints
-- `src/app/page.tsx`: the only screen, signed out and signed in
+Each save rewrites the whole file, because Drive can't append. Saving from two devices at the same moment can lose one entry.

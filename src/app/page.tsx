@@ -5,11 +5,14 @@ import {
   DriveNotEnabledError,
   FILE_NAME,
   FOLDER_NAME,
-  findEventsFile,
 } from "@/lib/drive";
+import { CsvFormatError } from "@/lib/csv";
+import { loadRecent } from "@/lib/events";
 import { DriveAccessError } from "@/lib/google";
+import type { Entry } from "@/lib/metrics";
 import { signInWithGoogle, signOutOfApp } from "./actions";
 import { CreateFileForm } from "./create-file-form";
+import { Tracker } from "./tracker";
 
 type Props = { searchParams: Promise<{ error?: string }> };
 
@@ -17,7 +20,7 @@ export default function Home({ searchParams }: Props) {
   return (
     <main className="shell">
       <h1>Life Dashboard</h1>
-      {/* The session is read per request, so it streams in after the static shell. */}
+      {/* The session is read per request */}
       <Suspense fallback={<p>Loading…</p>}>
         <Account searchParams={searchParams} />
       </Suspense>
@@ -58,18 +61,17 @@ async function Account({ searchParams }: Props) {
 }
 
 type StorageState =
-  | { status: "ready"; link?: string }
-  | { status: "missing" | "no-access" | "not-enabled" | "failed" };
+  | { status: "ready"; link?: string; entries: Entry[] }
+  | { status: "missing" | "no-access" | "not-enabled" | "bad-format" | "failed" };
 
 async function getStorageState(): Promise<StorageState> {
   try {
-    const file = await findEventsFile();
-    return file
-      ? { status: "ready", link: file.webViewLink }
-      : { status: "missing" };
+    const recent = await loadRecent();
+    return recent ? { status: "ready", ...recent } : { status: "missing" };
   } catch (error) {
     if (error instanceof DriveAccessError) return { status: "no-access" };
     if (error instanceof DriveNotEnabledError) return { status: "not-enabled" };
+    if (error instanceof CsvFormatError) return { status: "bad-format" };
     console.error("Could not read from Drive:", error);
     return { status: "failed" };
   }
@@ -81,12 +83,15 @@ async function Storage() {
   switch (state.status) {
     case "ready":
       return (
-        <p>
-          Your data is stored in your Google Drive:{" "}
-          <a href={state.link} target="_blank" rel="noreferrer">
-            {FILE_NAME}
-          </a>
-        </p>
+        <>
+          <Tracker initialEntries={state.entries} />
+          <p>
+            Your data is stored in your Google Drive:{" "}
+            <a href={state.link} target="_blank" rel="noreferrer">
+              {FILE_NAME}
+            </a>
+          </p>
+        </>
       );
     case "missing":
       return (
@@ -116,6 +121,14 @@ async function Storage() {
         <p role="alert">
           The Google Drive API is turned off for this app. Enable it in the
           Google Cloud console, wait a few minutes and reload.
+        </p>
+      );
+    case "bad-format":
+      return (
+        <p role="alert">
+          The app can&apos;t read {FILE_NAME}, so it won&apos;t change it. Check
+          that the first line still has the original column names, separated by
+          commas. You can restore an earlier version in Google Drive.
         </p>
       );
     case "failed":

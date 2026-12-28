@@ -1,9 +1,10 @@
 import "server-only";
+import { COLUMNS } from "@/lib/csv";
 import { DriveAccessError, getAccessToken } from "@/lib/google";
 
 export const FOLDER_NAME = "Life Dashboard";
 export const FILE_NAME = "events.csv";
-const CSV_HEADER = "id,timestamp,metric,value,unit,source,note\n";
+const CSV_HEADER = `${COLUMNS.join(",")}\n`;
 
 const FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
@@ -14,14 +15,14 @@ export type DriveFile = { id: string; name: string; webViewLink?: string };
 /** The Drive API is not enabled in the app's Google Cloud project. */
 export class DriveNotEnabledError extends Error {}
 
-async function drive<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function drive(url: string, init: RequestInit = {}): Promise<Response> {
   const token = await getAccessToken();
   const response = await fetch(url, {
     ...init,
     cache: "no-store",
     headers: { ...init.headers, Authorization: `Bearer ${token}` },
   });
-  if (response.ok) return response.json();
+  if (response.ok) return response;
 
   const body = await response.json().catch(() => null);
   const reason: string = body?.error?.errors?.[0]?.reason ?? "unknown";
@@ -30,6 +31,10 @@ async function drive<T>(url: string, init: RequestInit = {}): Promise<T> {
   }
   if (reason === "accessNotConfigured") throw new DriveNotEnabledError(reason);
   throw new Error(`Drive request failed: ${response.status} ${reason}`);
+}
+
+async function driveJson<T>(url: string, init?: RequestInit): Promise<T> {
+  return (await drive(url, init)).json();
 }
 
 // Items are found by a private tag rather than by name, so the user can rename
@@ -41,12 +46,24 @@ async function findByRole(role: "folder" | "events"): Promise<DriveFile | null> 
     pageSize: "1",
     fields: `files(${FIELDS})`,
   });
-  const { files } = await drive<{ files: DriveFile[] }>(`${FILES_URL}?${params}`);
+  const { files } = await driveJson<{ files: DriveFile[] }>(`${FILES_URL}?${params}`);
   return files[0] ?? null;
 }
 
 export function findEventsFile() {
   return findByRole("events");
+}
+
+export async function readFile(id: string): Promise<string> {
+  return (await drive(`${FILES_URL}/${id}?alt=media`)).text();
+}
+
+export async function writeFile(id: string, csv: string): Promise<void> {
+  await drive(`${UPLOAD_URL}/${id}?uploadType=media&fields=id`, {
+    method: "PATCH",
+    headers: { "Content-Type": "text/csv; charset=UTF-8" },
+    body: csv,
+  });
 }
 
 /** Creates the folder and CSV if they are missing. Safe to call again. */
@@ -59,7 +76,7 @@ export async function ensureEventsFile(): Promise<DriveFile> {
 }
 
 function createFolder() {
-  return drive<DriveFile>(`${FILES_URL}?fields=${FIELDS}`, {
+  return driveJson<DriveFile>(`${FILES_URL}?fields=${FIELDS}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -90,7 +107,7 @@ function createEventsFile(folderId: string) {
     `--${boundary}--`,
   ].join("\r\n");
 
-  return drive<DriveFile>(
+  return driveJson<DriveFile>(
     `${UPLOAD_URL}?uploadType=multipart&fields=${FIELDS}`,
     {
       method: "POST",
