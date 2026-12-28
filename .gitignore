@@ -53,3 +53,6 @@ credentials*.json
 # editors
 .idea/
 .vscode/
+
+# lists
+FILES.md
